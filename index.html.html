@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Psych Paper Builder</title>
+<meta name="description" content="Generate A-level psychology practice papers in the style of AQA 7182, with mark schemes, a timer and print layout.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Arimo:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: sticky settings rail on the left, exam paper on a desk-coloured stage on the right.
+   Palette: slate chrome, one deep-green accent, white paper with black print type. */
+:root {
+  --bg: #e6eaee;
+  --panel: #f5f7f9;
+  --ink: #14202a;
+  --muted: #54626e;
+  --line: #c6cfd7;
+  --accent: #0d6a5a;
+  --accent-ink: #ffffff;
+  --accent-soft: #d6ebe6;
+  --focus: #0b57d0;
+  --paper: #ffffff;
+  --paper-ink: #111111;
+  --rule: #9aa5ae;
+  --ui: 'Public Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --doc: 'Arimo', Arial, Helvetica, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f161c; --panel: #172029; --ink: #e5ebf0; --muted: #98a6b2; --line: #2b3945;
+    --accent: #3fb59f; --accent-ink: #06201b; --accent-soft: #17332f; --focus: #8ab4f8;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f161c; --panel: #172029; --ink: #e5ebf0; --muted: #98a6b2; --line: #2b3945;
+  --accent: #3fb59f; --accent-ink: #06201b; --accent-soft: #17332f; --focus: #8ab4f8;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 var(--ui);
+}
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.top { background: var(--panel); border-bottom: 1px solid var(--line); }
+.top-inner {
+  max-width: 1280px; margin: 0 auto; padding: 18px max(16px, env(safe-area-inset-left, 0px));
+  display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: baseline; justify-content: space-between;
+}
+.top h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; }
+.sub { margin: 2px 0 0; color: var(--muted); }
+.disclaimer { margin: 0; max-width: 46ch; font-size: 0.82rem; color: var(--muted); }
+
+.layout {
+  max-width: 1280px; margin: 0 auto; padding: 20px max(16px, env(safe-area-inset-left, 0px));
+  display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 24px; align-items: start;
+}
+.controls {
+  position: sticky; top: 12px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 18px;
+  max-height: calc(100vh - 24px); overflow-y: auto;
+}
+.controls h2 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
+
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; padding: 0; margin-bottom: 8px; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label {
+  text-align: center; padding: 8px 6px; border: 1px solid var(--line); background: var(--bg);
+  cursor: pointer; font-weight: 500; font-size: 0.9rem;
+}
+.seg label:first-of-type { border-radius: 6px 0 0 6px; }
+.seg label:last-of-type { border-radius: 0 6px 6px 0; border-left: 0; }
+.seg input:checked + label { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.seg input:focus-visible + label { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.field { display: block; font-size: 0.82rem; font-weight: 600; margin: 12px 0 4px; }
+select, input[type="text"], input#code-input {
+  width: 100%; font: inherit; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px;
+}
+.hint { margin: 6px 0 0; font-size: 0.8rem; color: var(--muted); }
+.check { display: flex; gap: 8px; align-items: center; font-size: 0.9rem; cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+button {
+  font: inherit; font-weight: 600; cursor: pointer; border-radius: 6px; padding: 9px 14px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+}
+button:hover { border-color: var(--muted); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); padding: 11px 14px; }
+button.primary:hover { filter: brightness(1.08); }
+.btn-row { display: flex; gap: 8px; }
+.btn-row button { flex: 1; }
+.code-inline { display: flex; gap: 8px; }
+.code-inline button { flex: none; }
+
+#topic-list { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
+.tgroup h3 { font-size: 0.82rem; margin-bottom: 4px; }
+.tgroup label { display: flex; gap: 8px; align-items: center; padding: 2px 0; font-size: 0.9rem; cursor: pointer; }
+.tgroup input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+.clock {
+  font: 600 2.1rem/1.1 var(--ui); font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); text-align: center;
+}
+.clock.low { color: #c0392b; }
+.clock.done { background: #c0392b; color: #fff; border-color: #c0392b; }
+.timer .btn-row { margin-top: 10px; }
+.print .btn-row { margin-top: 0; }
+
+/* ---------- Stage + paper ---------- */
+.stage { min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.paper {
+  background: var(--paper); color: var(--paper-ink); font-family: var(--doc);
+  font-size: 14px; line-height: 1.5; padding: 44px 48px 52px;
+  border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(10, 20, 30, 0.08), 0 10px 30px rgba(10, 20, 30, 0.08);
+  min-width: 0;
+}
+.paper .front { border-bottom: 3px solid var(--paper-ink); padding-bottom: 14px; margin-bottom: 18px; }
+.paper .kicker { font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; }
+.paper h2.title { font-size: 1.7rem; line-height: 1.15; margin: 6px 0 2px; font-weight: 700; text-wrap: balance; }
+.paper .meta { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 10px; font-size: 0.9rem; }
+.paper .meta b { font-weight: 700; }
+.paper .code-chip { float: right; border: 1.5px solid var(--paper-ink); padding: 2px 8px; font-weight: 700; font-size: 0.85rem; margin-left: 12px; }
+.paper .instr { margin: 0 0 8px; padding-left: 20px; }
+.paper .instr li { margin-bottom: 2px; }
+.paper .candidate { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; margin: 16px 0 4px; font-size: 0.88rem; }
+.paper .candidate span { border-bottom: 1px solid var(--paper-ink); padding-bottom: 14px; }
+
+.paper .sec-head {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  border-top: 2px solid var(--paper-ink); border-bottom: 1px solid var(--rule);
+  margin: 30px 0 14px; padding: 6px 0; font-weight: 700; break-after: avoid;
+}
+.paper .sec-head .tot { font-weight: 400; font-size: 0.88rem; white-space: nowrap; }
+.q { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: 0 6px; margin: 0 0 18px; break-inside: avoid; }
+.q .num {
+  font-weight: 700; font-size: 1.05rem; border: 1.5px solid var(--paper-ink);
+  width: 2.2rem; height: 2.2rem; display: grid; place-items: center; font-variant-numeric: tabular-nums;
+}
+.q .body { min-width: 0; }
+.q .stem { margin: 0 0 10px; }
+.q .row { display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; }
+.q .row p { margin: 0; }
+.q .marks { white-space: nowrap; font-weight: 700; font-size: 0.88rem; }
+.q .part { margin-top: 12px; display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); }
+.q .part .psub { font-weight: 700; }
+.q .stem + .part { margin-top: 0; }
+.lines {
+  margin-top: 8px; height: calc(var(--n) * 1.9rem);
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(1.9rem - 1px), var(--rule) calc(1.9rem - 1px), var(--rule) 1.9rem);
+}
+.nolines .lines { display: none; }
+.endmark { text-align: center; font-weight: 700; letter-spacing: 0.1em; margin-top: 28px; font-size: 0.85rem; }
+
+.msdoc { }
+.msdoc .q { margin-bottom: 12px; }
+.msdoc .scheme { margin: 4px 0 0; padding: 8px 10px; background: #f1f4f6; border-left: 3px solid var(--accent); font-size: 0.9rem; }
+.msdoc .scheme b { font-weight: 700; }
+.bands { border-collapse: collapse; width: 100%; margin: 6px 0 18px; font-size: 0.85rem; }
+.bands th, .bands td { border: 1px solid var(--rule); padding: 5px 8px; text-align: left; vertical-align: top; }
+.bands th { background: #eef1f3; }
+.ms-note { font-size: 0.85rem; margin: 0 0 12px; }
+
+.empty { background: var(--panel); border: 1px dashed var(--line); border-radius: 10px; padding: 28px; color: var(--muted); }
+
+@media (max-width: 880px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .controls { position: static; max-height: none; }
+  .paper { padding: 26px 18px 34px; }
+  .paper .candidate { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- Print ---------- */
+@page { size: A4; margin: 16mm 14mm; }
+@media print {
+  :root { --bg: #fff; }
+  body { background: #fff; color: #000; font-size: 12pt; }
+  .top, .controls, .empty { display: none !important; }
+  .layout { display: block; padding: 0; max-width: none; }
+  .stage { display: block; }
+  .paper { border: 0; box-shadow: none; padding: 0; font-size: 11pt; }
+  body.print-paper #ms-wrap { display: none; }
+  body.print-ms #paper-wrap { display: none; }
+  .msdoc .scheme { background: #fff; border-left: 2px solid #000; }
+  .bands th { background: #fff; }
+  .lines { background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(1.9rem - 1px), #888 calc(1.9rem - 1px), #888 1.9rem); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+#settings { display: flex; flex-direction: column; gap: 16px; }
+
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div>
+      <h1>Psych Paper Builder</h1>
+      <p class="sub">A-level psychology practice papers in the style of AQA 7182</p>
+    </div>
+    <p class="disclaimer">Unofficial. Original practice questions, not past papers and not affiliated with or endorsed by AQA.</p>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="controls" aria-label="Paper settings">
+    <form id="settings" onsubmit="return false">
+      <fieldset class="seg" aria-label="What to generate">
+        <legend>Generate</legend>
+        <input type="radio" name="mode" id="mode-paper" value="paper" checked>
+        <label for="mode-paper">Full paper</label>
+        <input type="radio" name="mode" id="mode-topics" value="topics">
+        <label for="mode-topics">Topic practice</label>
+      </fieldset>
+
+      <div id="paper-controls">
+        <label class="field" for="paper-select">Paper</label>
+        <select id="paper-select">
+          <option value="1">Paper 1: Introductory topics</option>
+          <option value="2">Paper 2: Psychology in context</option>
+          <option value="3">Paper 3: Issues and options</option>
+        </select>
+        <div id="options-controls" hidden>
+          <p class="hint">Paper 3 has one option in each of sections B, C and D.</p>
+          <label class="field" for="opt-B">Section B</label>
+          <select id="opt-B"></select>
+          <label class="field" for="opt-C">Section C</label>
+          <select id="opt-C"></select>
+          <label class="field" for="opt-D">Section D</label>
+          <select id="opt-D"></select>
+        </div>
+      </div>
+
+      <div id="topic-controls" hidden>
+        <p class="hint">Pick one or more topics. Each gives a 24-mark section.</p>
+        <div id="topic-list"></div>
+      </div>
+
+      <label class="check"><input type="checkbox" id="opt-lines" checked> Answer lines</label>
+      <label class="check"><input type="checkbox" id="opt-ms"> Show mark scheme below paper</label>
+
+      <button type="button" class="primary" id="generate">Generate paper</button>
+
+      <div class="code-row">
+        <label class="field" for="code-input">Paper code</label>
+        <div class="code-inline">
+          <input id="code-input" inputmode="numeric" maxlength="6" placeholder="e.g. 482915" aria-describedby="code-hint">
+          <button type="button" id="load-code">Load</button>
+        </div>
+        <p class="hint" id="code-hint">Use the same settings and code to get the same paper again.</p>
+      </div>
+    </form>
+
+    <section class="timer" aria-label="Timer">
+      <h2>Exam timer</h2>
+      <div class="clock" id="clock" role="timer" aria-live="off">02:00:00</div>
+      <p class="hint" id="timer-note">Allows 1.25 minutes per mark, as in the real exam.</p>
+      <div class="btn-row">
+        <button type="button" id="t-start">Start</button>
+        <button type="button" id="t-reset">Reset</button>
+      </div>
+    </section>
+
+    <section class="print" aria-label="Print">
+      <h2>Print or save as PDF</h2>
+      <div class="btn-row">
+        <button type="button" id="print-paper">Paper</button>
+        <button type="button" id="print-ms">Mark scheme</button>
+      </div>
+      <p class="hint">Choose "Save as PDF" in the print window.</p>
+    </section>
+  </aside>
+
+  <div class="stage">
+    <div id="paper-wrap"></div>
+    <div id="ms-wrap"></div>
+  </div>
+</main>
+
+<script>
+/* Question bank, Papers 1 and 2. Original practice questions written in the style of AQA 7182. */
+var BANK = [];
+
+BANK.push({
+  id: 'si', name: 'Social influence', paper: 1, section: 'A', kind: 'std',
+  pools: {
+    2: [
+      ["Outline what is meant by 'informational social influence'.",
+       "1 mark basic: conforming because we believe others are right/know more. 2 marks elaborated: happens in ambiguous or crisis situations; a cognitive process leading to internalisation."],
+      ["Outline one situational variable that affects obedience.",
+       "1 mark for identifying a variable (proximity, location, uniform). 1 mark for linking to evidence, e.g. Milgram: obedience fell to 40% when the teacher and learner were in the same room (baseline 65%)."]
+    ],
+    6: [
+      ["Hana's friends all start wearing a new brand of trainers. Hana does not like them but buys a pair and wears them only when she is with her friends. Using your knowledge of types of conformity, explain Hana's behaviour.",
+       "Compliance identified (1). Going along with the group publicly without changing private views (1-2). Linked to normative social influence: desire to be accepted/avoid rejection (1-2). Application: wears them only with friends, still dislikes them (1-2). Contrast with internalisation creditworthy."],
+      ["A manager asks a team to alter safety records. One employee, Tom, refuses after a colleague also refuses. Explain Tom's behaviour using research into resistance to social influence.",
+       "Social support identified (1). The dissenter breaks the unanimity of the group/removes the pressure (1-2). Evidence: Asch conformity fell to about 5% with one dissenting confederate; Milgram obedience fell to 10% with two rebels (1-2). Application to Tom and his colleague as a model (1-2). Locus of control creditworthy."]
+    ],
+    16: [
+      ["Discuss research into conformity. [AO1 and AO3]",
+       "AO1 (6): Asch (1951) line judgement task: 32% conformity on critical trials, 75% conformed at least once, 25% never; variables: group size (rises to about 3), unanimity, task difficulty; types of conformity; NSI and ISI (Deutsch and Gerard). AO3 (10): Asch is a child of its time (Perrin and Spencer); artificial task and low ecological validity; US male students limit generalisability; cross-cultural differences (Smith and Bond: more conformity in collectivist cultures); support for NSI/ISI; individual differences (nAffiliators, McGhee and Teevan)."],
+      ["Discuss situational explanations for obedience. [AO1 and AO3]",
+       "AO1 (6): Milgram's variations (proximity, location, uniform); agentic state and autonomous state; legitimacy of authority; buffers; Bickman's uniform study. AO3 (10): support from Bickman, Hofling nurses, Milgram variations; Mandel: agentic state fails to explain Holocaust perpetrators; dispositional alternative (authoritarian personality, Elms and Milgram); social identity theory (Haslam and Reicher); Milgram's participants disbelieved the set-up (Perry)."]
+    ]
+  }
+});
+
+BANK.push({
+  id: 'mem', name: 'Memory', paper: 1, section: 'B', kind: 'std',
+  pools: {
+    2: [
+      ["Outline one difference between short-term memory and long-term memory.",
+       "Any one from: capacity (STM about 7 items, LTM unlimited), duration (STM up to about 30 seconds, LTM potentially lifetime), coding (STM mainly acoustic, LTM mainly semantic). 1 mark for each side of the comparison."],
+      ["Outline what is meant by the 'central executive' in the working memory model.",
+       "Directs attention and allocates resources to the slave systems (1). Limited capacity, modality free (1)."]
+    ],
+    6: [
+      ["Priya witnessed a robbery. A police officer interviews her using the cognitive interview. Explain two techniques the officer could use.",
+       "Two techniques x up to 3 marks each: report everything; mental reinstatement of the original context; reverse the order of recall; change perspective. Each needs identification (1), description (1) and application to Priya (1)."],
+      ["Joe cannot remember his friend's name at a party. He remembers it when he goes back into the kitchen where they first met. Using your knowledge of explanations for forgetting, explain Joe's experience.",
+       "Retrieval failure/cue-dependent forgetting (1). Memory available but not accessible without cues (1). Context cues: the environment acts as a cue (Godden and Baddeley, divers, recall lower when learning and recall settings differed) (1-2). Application to the kitchen cue (1-2)."]
+    ],
+    16: [
+      ["Discuss the multi-store model of memory. [AO1 and AO3]",
+       "AO1 (6): sensory register, STM, LTM; transfer by attention and rehearsal; capacity, duration and coding of each store; retrieval via STM. AO3 (10): support for separate stores (Glanzer and Cunitz serial position, Baddeley 1966 coding, case studies such as HM); oversimplified (STM not unitary, shown by KF); LTM not unitary (episodic, semantic, procedural); rehearsal overemphasised (Craik and Tulving: depth of processing); lab studies use artificial materials."],
+      ["Discuss explanations for forgetting. [AO1 and AO3]",
+       "AO1 (6): interference (proactive, retroactive, similarity); retrieval failure (encoding specificity, context and state-dependent cues). AO3 (10): McGeoch and McDonald (1931) similarity; lab tasks are artificial; real-world support (Baddeley and Hitch rugby players); Godden and Baddeley and state-dependent studies; context effects may be weak in real life; cues explain why recall may be improved; interference may not explain all forgetting."]
+    ]
+  }
+});
+
+BANK.push({
+  id: 'att', name: 'Attachment', paper: 1, section: 'C', kind: 'std',
+  pools: {
+    2: [
+      ["Outline what is meant by 'reciprocity' in caregiver-infant interactions.",
+       "Mother and infant respond to each other's signals and each can elicit a response from the other (1). Turn-taking/mutual regulation of behaviour, e.g. Feldman (2007) (1)."],
+      ["Outline one stage of attachment identified by Schaffer and Emerson (1964).",
+       "Asocial (first few weeks), indiscriminate (2 to 7 months), specific attachment (about 7 months), multiple attachments (soon after). 1 mark identify, 1 mark describe."]
+    ],
+    6: [
+      ["Sasha is eight months old. He has started to cry whenever his mother leaves the room, even when his grandmother is with him. Using your knowledge of attachment, explain Sasha's behaviour.",
+       "Separation anxiety (1-2). Specific attachment stage (Schaffer and Emerson) at about 7 months (1-2). Preference for one caregiver/stranger anxiety (1). Application: distress despite grandmother present (1-2)."],
+      ["In the Strange Situation, Ben stays very close to his mother, is extremely distressed when she leaves and is hard to comfort when she returns. Using Ainsworth's research, identify Ben's attachment type and explain your answer.",
+       "Insecure-resistant (Type C) (1). Seeks and rejects contact: clingy and resistant to comfort (1-2). Stranger anxiety and separation distress (1). Ainsworth: this was the smallest group (about 3%) (1). Application linked to Ben (1-2)."]
+    ],
+    16: [
+      ["Discuss Bowlby's monotropic theory of attachment. [AO1 and AO3]",
+       "AO1 (6): innate drive to attach; monotropy (one special attachment); critical/sensitive period; social releasers; internal working model; continuity hypothesis. AO3 (10): Schaffer and Emerson show multiple attachments (challenges monotropy); animal evidence (Lorenz imprinting, Harlow) may not generalise; critical period may be better described as sensitive; temperament hypothesis (Kagan); support for internal working model (Bailey et al.); deterministic; evidence is correlational."],
+      ["Discuss research into the effects of institutionalisation. [AO1 and AO3]",
+       "AO1 (6): disinhibited attachment, delayed intellectual development, poor peer relationships; Rutter's ERA study of Romanian orphans; Zeanah et al. Bucharest Early Intervention Project (74% of institutionalised children classed as disorganised); Hodges and Tizard. AO3 (10): real-world applications (changes to care practice); long-term follow-up strengths; natural experiment so little control; confounding variables such as pre-adoption experience; generalisability limited; ethical benefits of research; individual differences in recovery."]
+    ]
+  }
+});
+
+BANK.push({
+  id: 'psy', name: 'Psychopathology', paper: 1, section: 'D', kind: 'std',
+  pools: {
+    2: [
+      ["Outline one limitation of defining abnormality as deviation from social norms.",
+       "Any one: norms vary between cultures (cultural relativism); norms change over time; deviation may be desirable or harmless; may justify social control. 1 mark for the limitation, 1 mark for elaboration or example."],
+      ["Outline one behavioural characteristic of obsessive-compulsive disorder (OCD).",
+       "Compulsions are repetitive (1) and reduce anxiety caused by obsessions, e.g. hand washing (1). Avoidance is also creditworthy."]
+    ],
+    6: [
+      ["Anil washes his hands about thirty times a day and gets very anxious if he is stopped from doing so. Using your knowledge of OCD, explain Anil's behaviour.",
+       "Compulsion identified (1). Repetitive and difficult to resist (1). Reduces anxiety linked to obsessive thoughts about contamination (1-2). Emotional characteristic of anxiety (1). Application to Anil (1-2). Behavioural/cognitive/emotional characteristics creditworthy."],
+      ["Sunita has had an intense fear of dogs since she was bitten as a child. She now avoids parks. Explain Sunita's phobia using the two-process model.",
+       "Classical conditioning: dog (neutral stimulus) paired with pain (unconditioned stimulus), fear becomes learned response (1-3). Operant conditioning: avoiding parks reduces anxiety and is negatively reinforced, so the phobia is maintained (1-3). Application to Sunita throughout."]
+    ],
+    16: [
+      ["Discuss the cognitive approach to explaining and treating depression. [AO1 and AO3]",
+       "AO1 (6): Beck's cognitive triad, negative self-schemas, cognitive biases; Ellis's ABC model and irrational beliefs; CBT: identifying and challenging irrational thoughts, behavioural activation. AO3 (10): research support (Grazioli and Terry); cause or effect of depression unclear; does not explain all aspects (e.g. biological factors); practical application in CBT is effective (e.g. March et al. 2007, combination with medication gave highest response rate); relapse rates; may blame the patient; works less well for severe depression."],
+      ["Discuss the biological approach to explaining and treating OCD. [AO1 and AO3]",
+       "AO1 (6): genetic explanations (candidate genes such as COMT and SERT; polygenic); neural explanations (serotonin, abnormal decision-making circuits, orbitofrontal cortex, caudate nucleus); drug therapy: SSRIs increase serotonin availability. AO3 (10): Lewis (1936): 37% of OCD patients had parents with OCD; twin study support but concordance is not 100% (diathesis-stress); many genes involved so hard to identify; SSRIs more effective than placebo (Soomro et al.); side effects; drugs treat symptoms not causes; correlation not causation for neural findings."]
+    ]
+  }
+});
+
+BANK.push({
+  id: 'app', name: 'Approaches in psychology', paper: 2, section: 'A', kind: 'std',
+  pools: {
+    2: [
+      ["Outline what is meant by 'introspection' in Wundt's approach to psychology.",
+       "Systematic observation and recording of one's own thoughts, feelings and sensations (1). Wundt's lab in Leipzig, 1879; controlled with standardised procedures (1)."],
+      ["Outline one assumption of the behaviourist approach.",
+       "Any one: behaviour is learned from the environment; focus on observable behaviour; psychology should use scientific lab methods; humans and animals learn similarly. 1 mark identify, 1 mark elaborate."]
+    ],
+    6: [
+      ["A child is given a gold star each time she completes her homework and now completes it every night. Explain the child's behaviour using operant conditioning.",
+       "Operant conditioning/Skinner (1). Positive reinforcement: reward increases the likelihood of repeating a behaviour (1-2). Consequences shape behaviour (1). Application to the gold star and homework (1-2). Contrast with punishment creditworthy."],
+      ["Explain the roles of the id, ego and superego in the psychodynamic approach.",
+       "Id: pleasure principle, instinctive, present from birth (2). Ego: reality principle, mediates between id and superego (2). Superego: morality principle, internalised parental values (2)."]
+    ],
+    16: [
+      ["Discuss the behaviourist approach. [AO1 and AO3]",
+       "AO1 (6): classical conditioning (Pavlov: UCS, UCR, NS, CS, CR), operant conditioning (Skinner: reinforcement and punishment), assumptions of the approach. AO3 (10): scientific, objective methods; practical applications (token economies, systematic desensitisation); animal research may not generalise; environmental determinism; ignores cognition (reductionist); ethical issues of animal studies."],
+      ["Discuss the humanistic approach. [AO1 and AO3]",
+       "AO1 (6): free will; self-actualisation; Maslow's hierarchy of needs; Rogers's self-concept, congruence, conditions of worth; client-centred therapy. AO3 (10): holistic and positive; counselling is a major application; lack of empirical support and hard to test; cultural bias (individualistic values); limited use with severe disorders; ignores biology; optimistic view of human nature."]
+    ]
+  }
+});
+
+BANK.push({
+  id: 'bio', name: 'Biopsychology', paper: 2, section: 'B', kind: 'std',
+  pools: {
+    2: [
+      ["Outline one function of the autonomic nervous system.",
+       "Governs vital involuntary functions such as heart rate, breathing, digestion (1). Divided into sympathetic and parasympathetic branches/controls arousal or rest and digest (1)."],
+      ["Outline what is meant by 'localisation of function' in the brain.",
+       "Specific areas of the brain are responsible for specific functions/behaviours (1). Example, e.g. Broca's area for speech production, motor cortex for voluntary movement (1)."]
+    ],
+    6: [
+      ["Layla hears a loud bang and her heart starts racing. Using your knowledge of the endocrine system, explain Layla's reaction.",
+       "Fight or flight/acute stress response (1). Hypothalamus triggers the sympathetic branch and adrenal medulla (1). Adrenaline released into bloodstream (1). Increased heart rate, blood pressure, glucose release (1). Link to application: racing heart (1). Parasympathetic return to normal creditworthy."],
+      ["Explain the process of synaptic transmission.",
+       "Electrical impulse reaches the presynaptic terminal (1). Vesicles release neurotransmitter into the synaptic cleft (1). Neurotransmitter diffuses and binds to receptors on the postsynaptic neuron (1). Excitatory or inhibitory effect (1). Summation determines whether the neuron fires (1). Reuptake or breakdown (1)."]
+    ],
+    16: [
+      ["Discuss localisation of function in the brain. [AO1 and AO3]",
+       "AO1 (6): motor, somatosensory, visual and auditory areas; language areas (Broca's and Wernicke's); contralateral organisation. AO3 (10): brain scan evidence (Petersen et al. 1988, PET during reading and listening); case studies (patient Tan); Lashley's (1950) equipotentiality challenges strict localisation; plasticity and recovery; language is more distributed than first thought; localisation supports surgery and diagnosis; case study evidence has limits."],
+      ["Discuss ways of studying the brain: fMRI, EEG, ERPs and post-mortem examination. [AO1 and AO3]",
+       "AO1 (6): fMRI measures blood oxygenation (BOLD); EEG measures electrical activity via scalp electrodes; ERPs isolate responses to stimuli; post-mortem examines brain tissue after death. AO3 (10): fMRI has good spatial but poor temporal resolution, is expensive; EEG has high temporal resolution but poor spatial resolution; ERPs filter background noise but need standardised stimuli; post-mortems give detailed evidence (e.g. Broca) but cause-and-effect is unclear and consent is a problem; fMRI is non-invasive."]
+    ]
+  }
+});
+
+BANK.push({
+  id: 'rma', name: 'Research methods: designing studies', paper: 2, section: 'C', kind: 'rm',
+  scenarios: [
+    {
+      stem: "A psychologist investigated whether listening to music while revising affects test performance. Sixty sixth-form students were randomly allocated to revise the same notes for 20 minutes either in silence or with instrumental music playing. All then completed the same 20-item test.",
+      parts: [
+        [2, "Identify the independent variable and the dependent variable in this study.",
+         "IV: revising with music or in silence (1). DV: score on the 20-item test (1)."],
+        [4, "Write a directional hypothesis and a null hypothesis for this study.",
+         "Directional (2): e.g. students who revise in silence score higher on the test than students who revise with music; IV and DV operationalised and direction stated. 1 mark if partial. Null (2): there is no difference in test scores between the conditions, any difference is due to chance. 1 mark if partial."],
+        [6, "Explain how the psychologist could use random allocation in this study. Give one strength and one limitation of an independent groups design.",
+         "Random allocation (2): e.g. numbers drawn from a hat or a random number generator, so each participant has an equal chance of each condition. Strength (2): no order effects; less likely to guess the aim. Limitation (2): participant variables; needs more participants."],
+        [12, "The psychologist plans to repeat the study with a larger sample. Describe how the psychologist could select a sample, carry out the procedure and deal with ethical issues.",
+         "Sampling (up to 4): named method (e.g. random, stratified, opportunity) applied to the context. Procedure (up to 4): standardised instructions, same notes and test, controlled extraneous variables, timing, pilot study. Ethics (up to 4): informed consent, right to withdraw, debrief, confidentiality, protection from harm, with application. Marked by levels."]
+      ]
+    },
+    {
+      stem: "A researcher carried out a naturalistic observation of children aged four in a nursery to study how often they share toys. She watched one group of 12 children over three mornings.",
+      parts: [
+        [2, "Identify one behavioural category the researcher could use in this observation.",
+         "Any operationalised, observable behaviour, e.g. hands a toy to another child, takes a toy without asking, plays alongside another child. 1 mark identification, 1 mark operationalised."],
+        [4, "Explain how the researcher could use time sampling in this observation.",
+         "Observing at set intervals (e.g. every 30 seconds) (1-2). Recording behaviours in that interval only (1). Application to the nursery context (1-2)."],
+        [6, "Explain two ethical issues the researcher should consider and how she could deal with each.",
+         "Two issues x 3 marks: e.g. consent (parents consent on behalf of children), confidentiality (anonymise data), protection from harm, privacy/deception. 1 mark issue, 1-2 marks how dealt with, with application."],
+        [12, "The researcher wants to make sure the observations are reliable. Describe how she could carry out the observation to achieve this, including how she could check reliability.",
+         "Operationalised behavioural categories (up to 3). Two or more observers (3). Inter-observer reliability: correlate observers' tallies, aim for +0.80 or above (3). Training, pilot, standardised tally sheet, observer bias (3). Marked by levels."]
+      ]
+    },
+    {
+      stem: "A psychologist wants to investigate the attitudes of sixth-form students towards exam stress. She plans to use a questionnaire with both open and closed questions.",
+      parts: [
+        [2, "Write one closed question that the psychologist could include in her questionnaire.",
+         "A question with fixed response options relevant to exam stress, e.g. 'How stressed do you feel before exams? Not at all / A little / Very.' 1 mark closed format, 1 mark relevant."],
+        [4, "Explain one strength and one limitation of using closed questions in this questionnaire.",
+         "Strength (2): easy to analyse quantitatively, quick to answer, comparable. Limitation (2): restricted answers, lack of detail, social desirability or forced choice."],
+        [6, "The psychologist plans to select her sample using stratified sampling. Explain how she could do this, and give one limitation of this method.",
+         "Method (up to 4): identify subgroups in the sixth form (e.g. by year or gender), work out proportions, select randomly from each group. Limitation (2): time consuming, needs accurate population information, may not be fully representative."],
+        [12, "Describe how the psychologist could use a pilot study to improve her questionnaire. Include how she could deal with ethical issues.",
+         "Pilot with a small group (up to 3). What is checked: question clarity, length, timing, ambiguity, instructions (up to 4). Changes made after pilot (up to 2). Ethics (up to 3): consent, right to withdraw, confidentiality, support for distressed students. Marked by levels."]
+      ]
+    }
+  ]
+});
+
+BANK.push({
+  id: 'rmb', name: 'Research methods: data and statistics', paper: 2, section: 'C', kind: 'rm',
+  scenarios: [
+    {
+      stem: "A psychologist investigated whether pairing words with images helps recall. Eight participants learned a list of 10 words with images and then recalled them. Participants also learned a different list of 10 words without images. Scores in the image condition were: 6, 8, 5, 9, 7, 8, 6, 7.",
+      parts: [
+        [2, "Calculate the mean score in the image condition. Show your workings.",
+         "Total = 56 (1). 56 / 8 = 7 (1)."],
+        [4, "Calculate the median and the range for the image condition. Show your workings.",
+         "Ordered: 5, 6, 6, 7, 7, 8, 8, 9. Median = 7 (2: 1 for ordering/middle two values, 1 for answer). Range = 9 - 5 = 4 (2: 1 for working, 1 for answer)."],
+        [6, "Explain what is meant by 'p ≤ 0.05' and why psychologists usually use this significance level.",
+         "Probability that the results occurred by chance is 5% or less (2). If p ≤ 0.05 the null hypothesis is rejected and the result is significant (2). Balance between Type I and Type II errors; 5% is a convention that minimises both (2)."],
+        [12, "The study used a repeated measures design. Discuss strengths and limitations of this design and suggest how the limitations could be dealt with.",
+         "Strengths (up to 4): participant variables controlled, fewer participants needed. Limitations (up to 4): order effects, demand characteristics. Solutions (up to 4): counterbalancing, different word lists, randomisation, cover story. Marked by levels."]
+      ]
+    },
+    {
+      stem: "A psychologist collected data from 30 students on the number of hours slept the night before and their score on an attention test. She found a positive correlation (r = +0.62) between the two variables.",
+      parts: [
+        [2, "Explain what is meant by a positive correlation.",
+         "As one variable increases the other variable also increases (1). Applied here: the more hours slept, the higher the attention score (1)."],
+        [4, "Describe how the psychologist could display this data in a scattergram.",
+         "Each variable on one axis with labelled axes (2). One dot per participant plotted at the intersection of their scores (1). Dots would show an upward trend (1)."],
+        [6, "Explain why the psychologist cannot conclude that more sleep causes higher attention scores.",
+         "Correlation shows association not causation (2). A third variable (e.g. general health, motivation) could affect both (2). Direction of the relationship is unclear (2)."],
+        [12, "Evaluate the use of correlational analysis as a method for investigating the relationship between sleep and attention.",
+         "Strengths (up to 4): can study variables that cannot be manipulated for ethical or practical reasons, quantitative, can suggest further research. Limitations (up to 5): no cause and effect, intervening variables, only linear relationships, validity of measures. Link to study (up to 3). Marked by levels."]
+      ]
+    }
+  ]
+});
+
+/* Question bank, Paper 3. Group B, C and D are the optional topics (one chosen from each). */
+
+BANK.push({
+  id: 'iss', name: 'Issues and debates in psychology', paper: 3, section: 'A', kind: 'std',
+  pools: {
+    2: [
+      ["Outline what is meant by the 'nature-nurture debate' in psychology.",
+       "Nature: behaviour is the result of inherited/biological factors (1). Nurture: behaviour is the result of environment and experience (1). Interactionist view creditworthy."],
+      ["Outline what is meant by 'alpha bias' in psychology.",
+       "Theories that exaggerate differences between groups, e.g. men and women (1). Often devalue one group; example such as Freud or Bem's early work (1)."]
+    ],
+    6: [
+      ["Explain what is meant by 'reductionism', using an example from psychology.",
+       "Breaking behaviour into simple components (2). Biological reductionism and environmental reductionism (2). Example, e.g. explaining OCD only in terms of neurotransmitters or behaviourism explaining behaviour as stimulus and response (2)."],
+      ["Explain one issue of cultural bias in psychology. Refer to an example in your answer.",
+       "Cultural bias: ignoring differences between cultures/judging by one culture's standards (2). Ethnocentrism or imposed etic (1). Example, e.g. Strange Situation: Western measure applied to other cultures; Ainsworth's types and German/Japanese samples (2). Consequences, e.g. misleading generalisations (1)."]
+    ],
+    16: [
+      ["Discuss the nature-nurture debate in psychology. [AO1 and AO3]",
+       "AO1 (6): nature (genes, evolution, biological explanations), nurture (learning, environment, upbringing), interactionist approach, diathesis-stress, epigenetics. AO3 (10): twin and adoption studies support genetic influence but concordance is not 100%; Bandura and learning theories support nurture; interaction views are most convincing; real-world implications (e.g. genetic counselling, education); the debate may be oversimplified; ethical and social issues of deterministic views."],
+      ["Discuss the free will and determinism debate in psychology. [AO1 and AO3]",
+       "AO1 (6): free will (people choose their behaviour), hard determinism, soft determinism, biological/environmental/psychic determinism. AO3 (10): determinism is consistent with scientific method; humanistic approach and cognitive therapy imply free will; moral responsibility and the legal system assume free will; predictive power of determinism is limited; soft determinism offers compromise; implications for treatment and for society."]
+    ]
+  }
+});
+
+/* ---------- Section B options ---------- */
+BANK.push({
+  id: 'rel', name: 'Relationships', paper: 3, section: 'B', optionGroup: 'B', kind: 'std',
+  pools: {
+    2: [
+      ["Outline one evolutionary explanation for partner preferences in heterosexual relationships.",
+       "Sexual selection: females are choosier because of greater parental investment (1). Males prefer fertility cues such as youth; females prefer resources/status (1)."],
+      ["Outline what is meant by 'self-disclosure' in romantic relationships.",
+       "Revealing personal information to a partner (1). Altman and Taylor: social penetration theory, relationships deepen as disclosure moves from breadth to depth (1)."]
+    ],
+    6: [
+      ["Rob and Mia have been together for two years. Rob says he is thinking of ending the relationship because he feels he puts in more than he gets out. Using social exchange theory, explain why Rob may end the relationship.",
+       "SET: relationships are maintained by weighing rewards against costs (1-2). Profit/comparison level (CL) and comparison level for alternatives (CLalt) (1-2). Rob perceives costs outweigh rewards, so dissatisfaction (1). Application: attractive alternatives or low CL (1-2)."],
+      ["Explain how reduced cues theory and the hyperpersonal model differ in their explanations of virtual relationships.",
+       "Reduced cues theory (Sproull and Kiesler): fewer non-verbal cues, so communication is less emotional and relationships are less satisfying (3). Hyperpersonal model (Walther): reduced cues allow people to present an idealised self and to idealise partners, so relationships can become more intense (3)."]
+    ],
+    16: [
+      ["Discuss social exchange theory as an explanation of romantic relationships. [AO1 and AO3]",
+       "AO1 (6): rewards and costs, profit, comparison level, comparison level for alternatives, stages (sampling, bargaining, commitment, institutionalisation), Thibaut and Kelley. AO3 (10): research support (e.g. Utne et al. 1984: equity linked to satisfaction); economic language may not suit real relationships; cannot show cause (is dissatisfaction before or after calculating costs?); communal relationships do not keep scores (Mills and Clark); equity theory offers a better account; cultural bias to Western individualist societies; practical applications in couple therapy."],
+      ["Discuss evolutionary explanations for partner preferences. [AO1 and AO3]",
+       "AO1 (6): sexual selection, intra and intersexual selection, anisogamy, parental investment, differing preferences for fertility and resources. AO3 (10): Buss (1989) 37 cultures found women valued resources, men valued youth and attractiveness; lonely-hearts advertisement evidence (Waynforth and Dunbar); culture and social change matter; deterministic and reductionist; ignores individual and homosexual relationships; evidence is correlational; alternative views (e.g. social role theory)."]
+    ]
+  }
+});
+
+BANK.push({
+  id: 'gen', name: 'Gender', paper: 3, section: 'B', optionGroup: 'B', kind: 'std',
+  pools: {
+    2: [
+      ["Outline what is meant by 'androgyny'.",
+       "Having both masculine and feminine characteristics (1). Bem (1974) Sex Role Inventory: high scores on both masculine and feminine scales (1)."],
+      ["Outline what is meant by 'sex role stereotypes'.",
+       "Widely held, simplified beliefs about how males and females should behave (1). Example such as males as strong, females as caring (1)."]
+    ],
+    6: [
+      ["Four-year-old Ali says that 'girls cannot be firefighters' and only plays with toys that he thinks boys should have. Use gender schema theory to explain Ali's behaviour.",
+       "Gender schema: mental framework of gender-appropriate behaviour (1-2). Formed through experience and increasing awareness of gender (1). Child pays attention to information consistent with own gender (1-2). Application: Ali's selective play and stereotyped view (1-2). Martin and Halverson creditworthy."],
+      ["Explain how androgens and oestrogen influence gender development.",
+       "Testosterone/androgens: prenatal exposure masculinises the brain and body, linked to male development (2). Oestrogen: develops female sex characteristics (2). Relevant evidence or example, e.g. conditions such as Turner's or Klinefelter's syndrome (2)."]
+    ],
+    16: [
+      ["Discuss Kohlberg's theory of gender development. [AO1 and AO3]",
+       "AO1 (6): cognitive stage theory: gender identity (about 2), gender stability (3 to 4), gender constancy (about 6 to 7); behaviour becomes gender-typed after constancy; active role of the child. AO3 (10): Slaby and Frey (1975) support, children with higher constancy attended more to same-sex models; children show gender-typed behaviour before constancy; later research suggests that stability, not constancy, may be crucial; ignores social and biological influences; cultural differences; use of lab tasks."],
+      ["Discuss social learning theory as an explanation of gender development. [AO1 and AO3]",
+       "AO1 (6): imitation, modelling, identification, vicarious reinforcement, mediational processes (attention, retention, reproduction, motivation), role of parents, peers and media. AO3 (10): Bandura's work supports modelling; explains cultural variation; underplays biology and cognition; children may not be as passive as the theory suggests; evidence of changing gender roles; research may overemphasise the effect of lab conditions."]
+    ]
+  }
+});
+
+BANK.push({
+  id: 'cog', name: 'Cognition and development', paper: 3, section: 'B', optionGroup: 'B', kind: 'std',
+  pools: {
+    2: [
+      ["Outline what is meant by a 'schema' in Piaget's theory of cognitive development.",
+       "A mental framework or structure of knowledge built from experience (1). Used to understand the world and develops through assimilation and accommodation (1)."],
+      ["Outline what is meant by the 'zone of proximal development'.",
+       "The gap between what a child can do alone and what they can do with help (1). Learning takes place in this zone with support from a more knowledgeable other (1)."]
+    ],
+    6: [
+      ["Two-year-old Jo has learned the word 'doggy' for the family dog. When she sees a cow in a field, she shouts 'doggy!'. Using Piaget's theory, explain Jo's behaviour.",
+       "Schema for 'doggy' (1). Assimilation: fitting the new animal into the existing schema (1-2). Equilibrium and disequilibrium (1). When corrected she may accommodate by developing a new cow schema (1-2). Application to Jo (1)."],
+      ["A teacher is helping a child learn to read. Explain how the teacher could use scaffolding in this situation.",
+       "Scaffolding: supporting the child within the zone of proximal development (2). The teacher adjusts the level of help, e.g. sounding out unfamiliar words then letting the child take over (2). Support is gradually withdrawn as the child progresses (1). Wood, Bruner and Ross (1976) creditworthy (1)."]
+    ],
+    16: [
+      ["Discuss Piaget's theory of cognitive development. [AO1 and AO3]",
+       "AO1 (6): schema, assimilation, accommodation, equilibration; four stages (sensorimotor, preoperational, concrete operational, formal operational); object permanence, conservation, egocentrism. AO3 (10): Hughes' policeman doll showed children are less egocentric than Piaget claimed; McGarrigle and Donaldson (naughty teddy) show task wording affects conservation; Baillargeon found earlier object permanence; stage theory is rigid; practical application in education (discovery learning); ignores social influences; research cross-culturally mixed."],
+      ["Discuss Vygotsky's theory of cognitive development. [AO1 and AO3]",
+       "AO1 (6): role of culture, language and social interaction; zone of proximal development; scaffolding; more knowledgeable other; private speech. AO3 (10): Wood, Bruner and Ross (1976) support scaffolding; supported by education practice such as peer tutoring; accounts for cultural differences; underplays biology and individual differences; ZPD hard to measure; contrasts with Piaget, who emphasised independent discovery; research relies on observation and has limited ecological validity."]
+    ]
+  }
+});
+
+/* ---------- Section C options ---------- */
+BANK.push({
+  id: 'sch', name: 'Schizophrenia', paper: 3, section: 'C', optionGroup: 'C', kind: 'std',
+  pools: {
+    2: [
+      ["Outline one positive symptom of schizophrenia.",
+       "Hallucinations or delusions (1). Elaboration, e.g. hearing voices that are not there, or fixed false beliefs such as persecution (1)."],
+      ["Outline what is meant by 'delusions' as a symptom of schizophrenia.",
+       "Irrational beliefs held despite evidence against them (1). Example such as delusions of persecution or grandeur (1)."]
+    ],
+    6: [
+      ["Alex says he hears voices telling him what to do. He rarely speaks and has stopped looking after himself. Using your knowledge of symptoms of schizophrenia, explain Alex's behaviour.",
+       "Hallucinations: positive symptom (1-2). Speech poverty (1-2) and avolition/self-neglect: negative symptoms (1-2). Application to Alex's behaviour throughout. Diagnosis via DSM/ICD creditworthy."],
+      ["Explain how antipsychotic drugs are used to treat schizophrenia.",
+       "Typical antipsychotics, e.g. chlorpromazine: dopamine antagonists, block D2 receptors (2). Atypical antipsychotics, e.g. clozapine: bind to dopamine and serotonin receptors (2). Reduce symptoms (1). Side effects such as drowsiness or weight gain (1)."]
+    ],
+    16: [
+      ["Discuss biological explanations for schizophrenia. [AO1 and AO3]",
+       "AO1 (6): genetic basis; neural correlates (dopamine hypothesis, hyperdopaminergia in subcortex, hypodopaminergia in the prefrontal cortex); structural abnormalities. AO3 (10): family and twin study support but concordance is below 100%; evidence from drugs (amphetamines can produce psychotic symptoms, antipsychotics reduce them); dopamine hypothesis may confuse cause and effect; does not explain all symptoms; genetic basis is polygenic; diathesis-stress; biological reductionism."],
+      ["Discuss psychological explanations for schizophrenia. [AO1 and AO3]",
+       "AO1 (6): family dysfunction (schizophrenogenic mother, double bind, expressed emotion); cognitive explanations (metarepresentation, Frith; faulty information processing). AO3 (10): Bateson's double bind is hard to test; expressed emotion supported (Kavanagh 1992) but hard to establish cause; blames families; cognitive explanations account for symptoms but not origins; supported by evidence for CBT; biological factors probably interact (diathesis-stress); ethical consequences."]
+    ]
+  }
+});
+
+BANK.push({
+  id: 'eat', name: 'Eating behaviour', paper: 3, section: 'C', optionGroup: 'C', kind: 'std',
+  pools: {
+    2: [
+      ["Outline one evolutionary explanation for food preferences.",
+       "Preference for calorie-rich/sweet and fatty foods improved survival where food was scarce (1). Neophobia protected from poisons (1). Learning of preferences from parents is also creditworthy."],
+      ["Outline the role of ghrelin in controlling eating behaviour.",
+       "Hormone released by the stomach when it is empty (1). Signals the hypothalamus to stimulate hunger/appetite (1)."]
+    ],
+    6: [
+      ["Explain how the lateral hypothalamus and the ventromedial hypothalamus are involved in the control of eating.",
+       "LH: the feeding centre, stimulation causes eating, lesions cause aphagia (3). VMH: the satiety centre, stimulation stops eating, lesions cause overeating/hyperphagia (3). Rat lesion studies creditworthy (e.g. Hetherington and Ranson). Role of hormones (leptin, ghrelin) creditworthy."],
+      ["Explain how culture and the media can influence attitudes to food.",
+       "Learned attitudes via social learning, exposure and reinforcement (2). Media influence on body ideals (2). Cultural differences in food availability, preferences and body ideals (2). Becker et al. (2002) Fiji: introduction of television linked to changes in attitudes to eating (creditworthy)."]
+    ],
+    16: [
+      ["Discuss biological explanations for anorexia nervosa. [AO1 and AO3]",
+       "AO1 (6): genetic explanations (twin studies, candidate genes); neural explanations (serotonin, dopamine, brain structure differences). AO3 (10): Holland et al. (1984): 56% concordance in MZ twins vs 5% in DZ twins; genes not the whole story (diathesis-stress); neural abnormalities may be effect rather than cause; evidence from drug trials is mixed; biological determinism; hard to separate environment from genes; biological explanations ignore social and psychological factors."],
+      ["Discuss psychological explanations for anorexia nervosa. [AO1 and AO3]",
+       "AO1 (6): family systems theory (enmeshment, over-protection, rigidity, lack of conflict resolution; Minuchin); social learning theory (media, role models and reinforcement); cognitive explanations (distortions in body image and thinking). AO3 (10): family systems has practical application in family therapy; much evidence is retrospective; Becker et al. (2002) shows media influence in Fiji; most people exposed to the media do not develop anorexia; cognitive distortions may be a result rather than a cause; individual differences; biological factors also play a role."]
+    ]
+  }
+});
+
+BANK.push({
+  id: 'str', name: 'Stress', paper: 3, section: 'C', optionGroup: 'C', kind: 'std',
+  pools: {
+    2: [
+      ["Outline one physiological response to stress.",
+       "Sympathetic arousal: adrenaline released, increased heart rate, blood pressure (1). Or HPA axis: cortisol released from the adrenal cortex (1)."],
+      ["Outline one limitation of the Social Readjustment Rating Scale (SRRS) as a measure of life changes.",
+       "Any one: ignores individual differences in the stress caused by events; includes positive events; correlational evidence; ignores daily hassles/ongoing stress. 1 mark limitation, 1 mark elaboration."]
+    ],
+    6: [
+      ["Explain the role of the adrenal medulla and the adrenal cortex in the body's response to stress.",
+       "Acute stress: hypothalamus activates sympathetic nervous system, adrenal medulla releases adrenaline (3). Chronic stress: HPA axis, hypothalamus releases CRH, pituitary releases ACTH, adrenal cortex releases cortisol (3)."],
+      ["Describe how stress inoculation training (SIT) could be used to help a person manage stress.",
+       "Three phases: conceptualisation, skills acquisition and rehearsal, application and follow-through (3). Elements: cognitive restructuring, relaxation, coping self-statements (2). Application to a context (1). Meichenbaum (1985) creditworthy."]
+    ],
+    16: [
+      ["Discuss the role of personality in stress. [AO1 and AO3]",
+       "AO1 (6): Type A and Type B personality (Friedman and Rosenman); hardiness (Kobasa: control, commitment, challenge). AO3 (10): Friedman and Rosenman (1959) Western Collaborative Group Study found Type A men more at risk of CHD; later research suggests hostility is the key element; Kobasa (1979) found hardy executives less ill; hardiness may overlap with other measures; self-report measures subject to bias; research mainly male; correlational data; Johansson (1978) workplace stress supports link to physiological changes."],
+      ["Discuss life changes and daily hassles as sources of stress. [AO1 and AO3]",
+       "AO1 (6): life changes: Holmes and Rahe (1967) SRRS, life change units; daily hassles and uplifts (Kanner et al. 1981). AO3 (10): Rahe et al. (1970) sailors found correlation between LCUs and illness; correlation not causation; individual differences in perceived stress; hassles may be better predictors of ill health; retrospective self-reports and recall bias; SRRS ignores culture and positive events; practical use in predicting stress-related illness."]
+    ]
+  }
+});
+
+/* ---------- Section D options ---------- */
+BANK.push({
+  id: 'agg', name: 'Aggression', paper: 3, section: 'D', optionGroup: 'D', kind: 'std',
+  pools: {
+    2: [
+      ["Outline one neural explanation of aggression.",
+       "Limbic system, especially the amygdala, involved in emotional responses and aggression (1). Reduced prefrontal activity linked to loss of control (e.g. Raine et al. 1997) or serotonin as inhibitor (1)."],
+      ["Outline what is meant by 'deindividuation' as an explanation of aggression.",
+       "Loss of self-awareness/personal identity when part of a crowd (1). Anonymity reduces restraint, making aggression more likely (1)."]
+    ],
+    6: [
+      ["Dan's younger brother has started hitting other children at school after watching his older cousins fight. Using social learning theory, explain the brother's behaviour.",
+       "Observation and imitation of models (1-2). Vicarious reinforcement (1). Identification with a role model (1). Mediational processes (attention, retention, reproduction, motivation) (1-2). Application to cousins and hitting (1-2). Bandura creditworthy."],
+      ["Explain the role of testosterone in aggressive behaviour.",
+       "Testosterone is an androgen linked to male characteristics (1). Higher levels associated with aggression (1-2). Correlational findings are weak (Book et al. 2001: about +0.14) (1-2). Interaction with the brain and serotonin (1). Challenge hypothesis creditworthy."]
+    ],
+    16: [
+      ["Discuss the frustration-aggression hypothesis as an explanation of aggression. [AO1 and AO3]",
+       "AO1 (6): Dollard et al. (1939); frustration always leads to aggression and aggression is always the result of frustration; displacement; catharsis; Berkowitz's revision (negative affect and aggressive cues). AO3 (10): research support (Berkowitz and LePage 1967, weapons effect); not all frustration leads to aggression and aggression can occur without frustration; explains scapegoating; explains collective aggression; counter evidence for catharsis; ignores biological factors; practical value in reducing frustrations."],
+      ["Discuss neural and hormonal mechanisms in aggression. [AO1 and AO3]",
+       "AO1 (6): limbic system (amygdala), prefrontal cortex, serotonin, testosterone, cortisol. AO3 (10): Raine et al. (1997) found reduced prefrontal activity in murderers; Dolan et al. (2002) linked low serotonin to impulsive aggression; testosterone-aggression link is weak and correlational (Book et al. 2001); animal studies may not generalise; biological determinism and reductionism; interaction with social factors; implications for treatment and legal responsibility."]
+    ]
+  }
+});
+
+BANK.push({
+  id: 'for', name: 'Forensic psychology', paper: 3, section: 'D', optionGroup: 'D', kind: 'std',
+  pools: {
+    2: [
+      ["Outline one limitation of the top-down approach to offender profiling.",
+       "Based on typologies (organised/disorganised) that may be too simple (1). Based on US data from a small sample of killers so may not generalise (1). Profile may bias the investigation (alternative creditworthy)."],
+      ["Outline what is meant by 'recidivism'.",
+       "Reoffending after punishment or treatment (1). Used as a measure of success of custodial sentencing or rehabilitation, e.g. reconviction rates (1)."]
+    ],
+    6: [
+      ["Police want to find a serial offender who has committed a number of crimes in the same town. Explain how geographical profiling could help to find the offender.",
+       "Analyses locations of crimes (1). Circle theory: marauder or commuter (Canter and Larkin) (1-2). Offender's base likely within the circle (1). Mapping crime sites to estimate where the offender lives (1). Application to the case (1-2)."],
+      ["Explain differential association theory as an explanation of offending behaviour.",
+       "Sutherland: offending is learned through interaction with others (2). Learn attitudes towards crime and techniques (2). Ratio of pro-criminal to anti-criminal attitudes determines criminality (2)."]
+    ],
+    16: [
+      ["Discuss approaches to offender profiling. [AO1 and AO3]",
+       "AO1 (6): top-down approach (FBI typologies of organised and disorganised offenders); bottom-up approach (investigative psychology, statistical analysis of crime scenes; Canter); geographical profiling. AO3 (10): Canter's profiling in the Rail Rapist case (John Duffy); Canter and Heritage (1990) support for bottom-up; FBI data limited to 36 murderers; profiles often too vague; evidence that profiling helps is limited; profiling cannot replace evidence; effective in some cases but difficult to evaluate scientifically."],
+      ["Discuss biological explanations of offending behaviour. [AO1 and AO3]",
+       "AO1 (6): Lombroso's atavistic form; genetic explanations (twin and adoption studies, MAOA gene); neural explanations (prefrontal cortex, limbic system). AO3 (10): Lombroso is discredited (Goring); Christiansen (1977) twin study found 35% MZ vs 12% DZ concordance; Brunner et al. (1993) Dutch family and MAOA; no single gene; neural abnormalities may result from experience; deterministic and ignores free will; ignores social factors; ethical issues of labelling."]
+    ]
+  }
+});
+
+BANK.push({
+  id: 'add', name: 'Addiction', paper: 3, section: 'D', optionGroup: 'D', kind: 'std',
+  pools: {
+    2: [
+      ["Outline what is meant by 'tolerance' in addiction.",
+       "Needing increasing amounts of a substance to achieve the same effect (1). Occurs because the body or brain adapts to the substance (1)."],
+      ["Outline one risk factor in the development of addiction.",
+       "Any one: stress, personality, family influences, peers. 1 mark identify, 1 mark elaborate, e.g. peers provide models and access to substances."]
+    ],
+    6: [
+      ["Explain the role of dopamine in nicotine addiction.",
+       "Nicotine binds to nicotinic receptors (1). Stimulates dopamine release in the reward pathway/nucleus accumbens (2). Pleasurable feelings reinforce use (1). Repeated use leads to dependence, tolerance and withdrawal when nicotine drops (2)."],
+      ["Mark has stopped smoking, but he craves a cigarette whenever he sees the bus stop where he used to smoke. Explain Mark's craving using classical conditioning.",
+       "Cue reactivity: stimuli associated with smoking (1). Bus stop was a neutral stimulus paired with nicotine (1-2). Becomes a conditioned stimulus that produces craving (conditioned response) (1-2). Application to Mark and relapse (1-2)."]
+    ],
+    16: [
+      ["Discuss the learning approach to explaining addiction. [AO1 and AO3]",
+       "AO1 (6): operant conditioning (positive and negative reinforcement); classical conditioning (cue reactivity); social learning theory (modelling, imitation, vicarious reinforcement). AO3 (10): evidence for cue reactivity in addicts; explains why relapse can occur; explains individual and cultural differences; not all addicts have had positive experiences; ignores biological factors; supports therapies such as aversion therapy and covert sensitisation; reductionist and may not account for the initiation of addiction."],
+      ["Discuss risk factors in the development of addiction. [AO1 and AO3]",
+       "AO1 (6): stress, personality (e.g. impulsivity), family influences, peer influences, genetic vulnerability. AO3 (10): research is mostly correlational and cause is unclear; peer effects may reflect selection of like-minded friends; individual differences; evidence from adoption and twin studies for family factors; multiple risk factors interact; practical applications in prevention; risk factors do not fully predict who becomes addicted."]
+    ]
+  }
+});
+
+/* Paper generation logic. Runs in a browser or in Node (for tests). */
+var PAPERS = {
+  1: { title: 'Introductory topics in psychology', code: '7182/1', sections: ['si', 'mem', 'att', 'psy'] },
+  2: { title: 'Psychology in context', code: '7182/2', sections: ['app', 'bio', ['rma', 'rmb']] },
+  3: { title: 'Issues and options in psychology', code: '7182/3', sections: ['iss', 'B', 'C', 'D'] }
+};
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function pickOne(rng, arr) { return arr[Math.floor(rng() * arr.length)]; }
+
+function topicById(id) {
+  for (var i = 0; i < BANK.length; i++) if (BANK[i].id === id) return BANK[i];
+  throw new Error('Unknown topic ' + id);
+}
+
+function optionsFor(group) {
+  return BANK.filter(function (t) { return t.optionGroup === group; });
+}
+
+/* One topic -> a block of questions worth 24 marks */
+function buildBlock(topic, rng) {
+  var questions = [];
+  if (topic.kind === 'rm') {
+    var sc = pickOne(rng, topic.scenarios);
+    questions.push({
+      kind: 'rm', stem: sc.stem,
+      parts: sc.parts.map(function (p) { return { marks: p[0], text: p[1], scheme: p[2] }; }),
+      marks: sc.parts.reduce(function (s, p) { return s + p[0]; }, 0)
+    });
+  } else {
+    [2, 6, 16].forEach(function (m) {
+      var q = pickOne(rng, topic.pools[m]);
+      questions.push({ kind: 'std', marks: m, text: q[0], scheme: q[1] });
+    });
+  }
+  var total = questions.reduce(function (s, q) { return s + q.marks; }, 0);
+  return { id: topic.id, name: topic.name, marks: total, questions: questions };
+}
+
+/* config: {mode:'paper', paper:1|2|3, options:{B,C,D}} or {mode:'topics', topics:[ids]} */
+function buildPaper(config, seed) {
+  var rng = mulberry32(seed);
+  var sections = [];
+  var letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+  if (config.mode === 'paper') {
+    var def = PAPERS[config.paper];
+    def.sections.forEach(function (spec, i) {
+      var ids;
+      if (Array.isArray(spec)) ids = spec;
+      else if (spec.length === 1) {
+        var choice = (config.options && config.options[spec]) || 'random';
+        var opts = optionsFor(spec);
+        var chosen = choice === 'random' ? pickOne(rng, opts) : topicById(choice);
+        ids = [chosen.id];
+      } else ids = [spec];
+      var blocks = ids.map(function (id) { return buildBlock(topicById(id), rng); });
+      var title = blocks.length > 1 ? 'Research methods' : blocks[0].name;
+      sections.push({
+        letter: letters[i], title: title, blocks: blocks,
+        marks: blocks.reduce(function (s, b) { return s + b.marks; }, 0)
+      });
+    });
+  } else {
+    config.topics.forEach(function (id, i) {
+      var b = buildBlock(topicById(id), rng);
+      sections.push({ letter: letters[i], title: b.name, blocks: [b], marks: b.marks });
+    });
+  }
+
+  var totalMarks = sections.reduce(function (s, x) { return s + x.marks; }, 0);
+  var n = 0;
+  sections.forEach(function (sec) {
+    sec.blocks.forEach(function (b) {
+      b.questions.forEach(function (q) { n += 1; q.number = n; });
+    });
+  });
+  var minutes = Math.round(totalMarks * 1.25);
+  return {
+    config: config, seed: seed, sections: sections, totalMarks: totalMarks, minutes: minutes,
+    questionCount: n
+  };
+}
+
+
+/* UI wiring */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var current = null;           // current paper object
+  var timer = { total: 7200, left: 7200, running: false, handle: null };
+
+  var GROUP_LABELS = { 1: 'Paper 1', 2: 'Paper 2', 3: 'Paper 3' };
+  var SECTION_LABELS = { B: 'Section B options', C: 'Section C options', D: 'Section D options' };
+
+  /* ----- build controls ----- */
+  function fillOptions() {
+    ['B', 'C', 'D'].forEach(function (g) {
+      var sel = $('opt-' + g);
+      sel.innerHTML = '<option value="random">Random option</option>' +
+        optionsFor(g).map(function (t) { return '<option value="' + t.id + '">' + t.name + '</option>'; }).join('');
+    });
+  }
+
+  function fillTopics() {
+    var html = '';
+    [1, 2, 3].forEach(function (p) {
+      html += '<div class="tgroup"><h3>' + GROUP_LABELS[p] + '</h3>';
+      BANK.filter(function (t) { return t.paper === p; }).forEach(function (t) {
+        html += '<label><input type="checkbox" name="topic" value="' + t.id + '"> ' + t.name + '</label>';
+      });
+      html += '</div>';
+    });
+    $('topic-list').innerHTML = html;
+    // sensible default: tick the first three Paper 1 topics
+    var boxes = $('topic-list').querySelectorAll('input');
+    for (var i = 0; i < 2; i++) boxes[i].checked = true;
+  }
+
+  function mode() { return document.querySelector('input[name="mode"]:checked').value; }
+
+  function syncVisibility() {
+    var m = mode();
+    $('paper-controls').hidden = m !== 'paper';
+    $('topic-controls').hidden = m !== 'topics';
+    $('options-controls').hidden = !(m === 'paper' && $('paper-select').value === '3');
+  }
+
+  function readConfig() {
+    if (mode() === 'paper') {
+      return {
+        mode: 'paper', paper: parseInt($('paper-select').value, 10),
+        options: { B: $('opt-B').value, C: $('opt-C').value, D: $('opt-D').value }
+      };
+    }
+    var ids = Array.prototype.map.call($('topic-list').querySelectorAll('input:checked'), function (b) { return b.value; });
+    return { mode: 'topics', topics: ids };
+  }
+
+  /* ----- rendering ----- */
+  function lineCount(marks) { return marks <= 2 ? 3 : marks <= 4 ? 5 : marks <= 6 ? 9 : marks <= 12 ? 16 : 24; }
+
+  function qMarks(m) { return '<span class="marks">[' + m + ' mark' + (m === 1 ? '' : 's') + ']</span>'; }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  function renderQuestion(q) {
+    var num = '<div class="num">' + pad2(q.number) + '</div>';
+    if (q.kind === 'std') {
+      return '<div class="q">' + num + '<div class="body"><div class="row"><p>' + q.text + '</p>' + qMarks(q.marks) +
+        '</div><div class="lines" style="--n:' + lineCount(q.marks) + '"></div></div></div>';
+    }
+    var parts = q.parts.map(function (p, i) {
+      return '<div class="part"><div class="psub">' + pad2(q.number) + '.' + (i + 1) +
+        '</div><div><div class="row"><p>' + p.text + '</p>' + qMarks(p.marks) +
+        '</div><div class="lines" style="--n:' + lineCount(p.marks) + '"></div></div></div>';
+    }).join('');
+    return '<div class="q">' + num + '<div class="body"><p class="stem">' + q.stem + '</p>' + parts + '</div></div>';
+  }
+
+  function paperTitle(p) {
+    if (p.config.mode === 'paper') {
+      var d = PAPERS[p.config.paper];
+      return { kicker: 'A-level Psychology', title: 'Paper ' + p.config.paper + ': ' + d.title, code: d.code };
+    }
+    return { kicker: 'A-level Psychology', title: 'Topic practice paper', code: 'PRACTICE' };
+  }
+
+  function hoursText(mins) {
+    var h = Math.floor(mins / 60), m = mins % 60;
+    var out = [];
+    if (h) out.push(h + (h === 1 ? ' hour' : ' hours'));
+    if (m) out.push(m + (m === 1 ? ' minute' : ' minutes'));
+    return out.join(' ');
+  }
+
+  function renderPaper(p) {
+    var t = paperTitle(p);
+    var h = '<article class="paper' + ($('opt-lines').checked ? '' : ' nolines') + '" id="paper">';
+    h += '<div class="front"><span class="code-chip">PSY-' + p.seed + '</span>';
+    h += '<div class="kicker">' + t.kicker + '</div><h2 class="title">' + t.title + '</h2>';
+    h += '<div class="meta"><span><b>Time allowed:</b> ' + hoursText(p.minutes) + '</span><span><b>Total marks:</b> ' + p.totalMarks + '</span><span><b>Style:</b> AQA ' + t.code + '</span></div></div>';
+    h += '<div class="candidate"><span>Name</span><span>Date</span></div>';
+    h += '<p><b>Instructions</b></p><ul class="instr">';
+    h += '<li>Answer all questions.</li>';
+    h += '<li>The marks for questions are shown in brackets.</li>';
+    h += '<li>You are reminded of the need for good English and clear presentation in your answers.</li>';
+    h += '<li>Questions marked 12 or 16 are extended answers. Plan your response and use psychological terminology.</li></ul>';
+    p.sections.forEach(function (s) {
+      h += '<div class="sec-head"><span>Section ' + s.letter + ': ' + s.title + '</span><span class="tot">' + s.marks + ' marks</span></div>';
+      s.blocks.forEach(function (b) { b.questions.forEach(function (q) { h += renderQuestion(q); }); });
+    });
+    h += '<div class="endmark">END OF QUESTIONS</div></article>';
+    return h;
+  }
+
+  var BANDS = {
+    16: [['Level 4', '13-16', 'Knowledge is accurate and generally detailed. Evaluation is thorough, effective and balanced. The answer is well organised and uses psychological terminology appropriately.'],
+         ['Level 3', '9-12', 'Knowledge is mostly accurate. Evaluation is mostly effective. The answer is clear with some terminology.'],
+         ['Level 2', '5-8', 'Limited knowledge and/or evaluation, with some inaccuracy. Organisation is basic.'],
+         ['Level 1', '1-4', 'Knowledge is very limited. Evaluation is absent or poorly made.'],
+         ['', '0', 'No relevant content.']],
+    12: [['Level 4', '10-12', 'Response is clear, coherent and detailed, with accurate use of terminology and a full link to the scenario.'],
+         ['Level 3', '7-9', 'Response is mostly clear with some detail and some use of terminology and application.'],
+         ['Level 2', '4-6', 'Response is limited with some relevant points but lacks detail or application.'],
+         ['Level 1', '1-3', 'Response is very limited, with only isolated relevant points.'],
+         ['', '0', 'No relevant content.']]
+  };
+
+  function bandTable(marks) {
+    var rows = BANDS[marks].map(function (r) {
+      return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + r[2] + '</td></tr>';
+    }).join('');
+    return '<table class="bands"><thead><tr><th>Level</th><th>Marks</th><th>Descriptor</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  function renderMarkScheme(p) {
+    var has16 = false, has12 = false;
+    var body = '';
+    p.sections.forEach(function (s) {
+      body += '<div class="sec-head"><span>Section ' + s.letter + ': ' + s.title + '</span><span class="tot">' + s.marks + ' marks</span></div>';
+      s.blocks.forEach(function (b) {
+        b.questions.forEach(function (q) {
+          var num = '<div class="num">' + pad2(q.number) + '</div>';
+          if (q.kind === 'std') {
+            if (q.marks === 16) has16 = true;
+            body += '<div class="q">' + num + '<div class="body"><div class="row"><p>' + q.text + '</p>' + qMarks(q.marks) +
+              '</div><p class="scheme">' + q.scheme + '</p></div></div>';
+          } else {
+            var parts = q.parts.map(function (pt, i) {
+              if (pt.marks === 12) has12 = true;
+              return '<div class="part"><div class="psub">' + pad2(q.number) + '.' + (i + 1) + '</div><div><div class="row"><p>' + pt.text + '</p>' + qMarks(pt.marks) +
+                '</div><p class="scheme">' + pt.scheme + '</p></div></div>';
+            }).join('');
+            body += '<div class="q">' + num + '<div class="body"><p class="stem">' + q.stem + '</p>' + parts + '</div></div>';
+          }
+        });
+      });
+    });
+    var head = '<article class="paper msdoc" id="ms"><div class="front"><div class="kicker">Mark scheme</div><h2 class="title">' +
+      paperTitle(p).title + '</h2><div class="meta"><span><b>Paper code:</b> PSY-' + p.seed + '</span><span><b>Total marks:</b> ' + p.totalMarks + '</span></div></div>';
+    head += '<p class="ms-note">Indicative content only. Accept other creditworthy points. AO1 = knowledge and understanding, AO2 = application, AO3 = evaluation. Extended answers are marked using the levels below.</p>';
+    if (has16) head += '<p><b>16-mark questions</b></p>' + bandTable(16);
+    if (has12) head += '<p><b>12-mark questions</b></p>' + bandTable(12);
+    return head + body + '</article>';
+  }
+
+  function render() {
+    if (!current) return;
+    $('paper-wrap').innerHTML = renderPaper(current);
+    $('ms-wrap').innerHTML = $('opt-ms').checked ? renderMarkScheme(current) : '';
+    $('code-input').value = String(current.seed);
+  }
+
+  /* ----- generate ----- */
+  function generate(seedOverride) {
+    var cfg = readConfig();
+    if (cfg.mode === 'topics' && cfg.topics.length === 0) {
+      $('paper-wrap').innerHTML = '<div class="empty">Tick at least one topic, then generate again.</div>';
+      $('ms-wrap').innerHTML = '';
+      current = null;
+      return;
+    }
+    var seed = seedOverride || (100000 + Math.floor(Math.random() * 900000));
+    current = buildPaper(cfg, seed);
+    setTimer(current.minutes * 60);
+    render();
+    $('paper-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* ----- timer ----- */
+  function fmt(s) {
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    return pad2(h) + ':' + pad2(m) + ':' + pad2(x);
+  }
+  function paintClock() {
+    var c = $('clock');
+    c.textContent = fmt(timer.left);
+    c.classList.toggle('low', timer.left > 0 && timer.left <= 300);
+    c.classList.toggle('done', timer.left === 0);
+  }
+  function setTimer(seconds) {
+    stopTimer();
+    timer.total = seconds; timer.left = seconds;
+    $('t-start').textContent = 'Start';
+    paintClock();
+  }
+  function stopTimer() {
+    if (timer.handle) clearInterval(timer.handle);
+    timer.handle = null; timer.running = false;
+  }
+  function toggleTimer() {
+    if (timer.running) {
+      stopTimer();
+      $('t-start').textContent = 'Resume';
+      return;
+    }
+    if (timer.left === 0) return;
+    timer.running = true;
+    $('t-start').textContent = 'Pause';
+    var last = Date.now();
+    timer.handle = setInterval(function () {
+      var now = Date.now();
+      var elapsed = Math.round((now - last) / 1000);
+      if (elapsed >= 1) {
+        last += elapsed * 1000;
+        timer.left = Math.max(0, timer.left - elapsed);
+        paintClock();
+        if (timer.left === 0) { stopTimer(); $('t-start').textContent = 'Start'; }
+      }
+    }, 250);
+  }
+
+  /* ----- print ----- */
+  function doPrint(which) {
+    if (!current) { generate(); }
+    if (which === 'ms' && !$('ms-wrap').innerHTML) { $('ms-wrap').innerHTML = renderMarkScheme(current); }
+    document.body.classList.add(which === 'ms' ? 'print-ms' : 'print-paper');
+    var clear = function () {
+      document.body.classList.remove('print-ms', 'print-paper');
+      if (!$('opt-ms').checked && which === 'ms') $('ms-wrap').innerHTML = '';
+      window.removeEventListener('afterprint', clear);
+    };
+    window.addEventListener('afterprint', clear);
+    window.print();
+  }
+
+  /* ----- events ----- */
+  fillOptions();
+  fillTopics();
+  syncVisibility();
+
+  document.querySelectorAll('input[name="mode"]').forEach(function (r) { r.addEventListener('change', syncVisibility); });
+  $('paper-select').addEventListener('change', syncVisibility);
+  $('generate').addEventListener('click', function () { generate(); });
+  $('opt-lines').addEventListener('change', render);
+  $('opt-ms').addEventListener('change', render);
+  $('load-code').addEventListener('click', function () {
+    var v = parseInt($('code-input').value.replace(/\D/g, ''), 10);
+    if (!v) { $('code-input').focus(); return; }
+    generate(v);
+  });
+  $('code-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('load-code').click(); } });
+  $('t-start').addEventListener('click', toggleTimer);
+  $('t-reset').addEventListener('click', function () { setTimer(timer.total); });
+  $('print-paper').addEventListener('click', function () { doPrint('paper'); });
+  $('print-ms').addEventListener('click', function () { doPrint('ms'); });
+
+  /* first paper on load, so the page opens in a working state */
+  current = buildPaper(readConfig(), 482915);
+  setTimer(current.minutes * 60);
+  render();
+})();
+
+</script>
+</body>
+</html>
